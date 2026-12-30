@@ -1,0 +1,12 @@
+{
+  "product": "Turf Key System",
+  "product_id": "tks",
+  "database_version": "1.0.0",
+  "minimum_app_version": "1.0.0",
+  "minimum_firmware_version": "1.0.0",
+  "release_channel": "stable",
+  "catalog_files": [
+    "catalog/catalog.json",
+    "manufacturers/manufacturers.json"
+  ]
+}
