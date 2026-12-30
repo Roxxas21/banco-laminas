@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Minha Máquina de Chaves</title>
+<style>
+:root{--bg:#f4f5f7;--card:#fff;--fg:#17191c;--mut:#5d646e;--line:#d5d9de;--ac:#1259c3}
+@media(prefers-color-scheme:dark){:root{--bg:#121417;--card:#1c1f24;--fg:#eceef1;--mut:#a0a8b3;--line:#333943;--ac:#6ea8ff}}
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.45 system-ui,sans-serif}
+main{margin:auto;padding:16px}h1{font-size:1.4rem;margin:4px 0}p{color:var(--mut);margin:4px 0 10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:10px}
+label{display:block;font-size:.9rem;margin-top:10px}
+input,select,textarea{width:100%;padding:10px;margin-top:4px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);font:inherit}
+button,.btn{display:inline-block;padding:10px 14px;margin:8px 6px 0 0;border:1px solid var(--ac);border-radius:8px;background:transparent;color:var(--ac);font:inherit;cursor:pointer}
+button.p{background:var(--ac);color:var(--bg)}
+main{max-width:520px}.grade{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}
+.grade button{margin:0;min-height:104px;background:var(--card);color:var(--fg);border-color:var(--line);padding:6px;font-size:.92rem}
+.grade button:disabled{opacity:.45}
+.item{display:block;width:100%;text-align:left;margin:0 0 10px;background:var(--card);color:var(--fg);border-color:var(--line)}
+.item b{font-size:1.5rem}.item small{color:#d33;margin-left:6px}.item span{display:block;color:var(--mut)}
+.item svg{width:160px;height:44px;display:block;margin:6px 0;fill:none;stroke:var(--mut);stroke-width:2}
+.topo{display:flex;justify-content:space-between}
+#des svg,#desDet svg,#popDes svg{width:100%;max-height:120px;fill:none;stroke:var(--mut);stroke-width:2}
+#casas{display:flex;gap:4px;flex-wrap:wrap;margin:8px 0}#casas button{margin:0;min-width:36px;padding:8px}
+#teclas{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:10px}#teclas button{margin:0;padding:14px 0;font-weight:700}
+.barra{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.barra button{margin:0;padding:8px 2px;font-size:.8rem}.barra button:disabled{opacity:.45}
+#pop{position:fixed;inset:0;background:#0009;padding:16px;overflow:auto}#pop .card{max-width:480px;margin:auto}
+</style>
+</head>
+<body>
+<main>
+<section id="inicio">
+<h1>Minha Máquina de Chaves</h1>
+<div class="grade">
+<button id="gVeic">Banco de veículos</button>
+<button id="gCod">Cortar por código</button>
+<button disabled>Duplicar chave<br><small>em breve</small></button>
+<button disabled>Perdeu todas<br><small>em breve</small></button>
+<button id="gSeg">Achar segredo</button>
+<button id="gFav">Favoritas</button>
+</div>
+<div class="card" id="aviso" hidden><strong id="avisoTxt"></strong><br><button class="p" id="instalar">Baixar atualização</button></div>
+<button id="atu">Procurar atualização</button>
+<p id="msg" role="status"></p>
+</section>
+<section id="lst" hidden>
+<button class="voltar">Voltar</button>
+<input id="busca" placeholder="Marca, modelo ou lâmina" aria-label="Buscar">
+<div id="lista" style="margin-top:10px"></div>
+</section>
+<section id="seg" hidden>
+<button id="segVoltar">Voltar</button>
+<h1 id="segTit"></h1>
+<div id="segLista"></div>
+</section>
+<section id="lamina" hidden>
+<div class="topo"><button id="volta">Voltar</button><button id="casa">Início</button></div>
+<h1 id="nomeL"></h1><p id="infoL"></p>
+<div class="card" id="des"></div>
+<div id="casas"></div><div id="teclas"></div>
+<div class="card" id="res" style="white-space:pre-line" hidden></div>
+<div class="barra"><button id="bDet">Detalhes</button><button id="bSeg">Achar segredo</button><button disabled>Decodificar<br><small>em breve</small></button><button id="bCort">Ver cortes</button></div>
+</section>
+<section id="det" hidden>
+<button id="voltaDet">Voltar</button>
+<h1>Detalhes</h1>
+<div class="card" id="desDet"></div>
+<div class="card" id="detTxt" style="white-space:pre-line"></div>
+</section>
+<div id="pop" hidden><div class="card">
+<h1>Tipo de garra</h1>
+<div id="popDes"></div><strong id="popTxt"></strong>
+<p>Fixação: limpe a limalha, pressione a chave virgem com o dedo sobre a garra e confira se ficou plana. Só depois aperte.</p>
+<button class="p" id="popOk">OK</button>
+</div></div>
+</main>
+<script>
+const $=i=>document.getElementById(i);
+const fmt=a=>a.map(n=>String(n).replace('.',',')).join('; ');
+const ok=a=>Array.isArray(a)&&a.length&&a.every(n=>Number.isFinite(n)&&n>=0);
+const lista=a=>Array.isArray(a)&&(!a.length||ok(a));
+const valida=l=>l&&l.id&&typeof l.nome==='string'&&lista(l.posicoes)&&lista(l.alturas);
+const carros=l=>(l.veiculos||[]).map(v=>[v.marca,v.modelo,v.anos].filter(Boolean).join(' '));
+const acha=(l,q)=>[l.nome,...carros(l)].join(' ').toLowerCase().includes(q.toLowerCase());
+function el(t,x){const e=document.createElement(t);if(x!=null)e.textContent=x;return e}
+let db=[],favs=[],soFav=false;
+try{db=JSON.parse(localStorage.getItem('cacheLaminas'))||[];favs=JSON.parse(localStorage.getItem('favoritas'))||[]}catch(e){}
+function guarda(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+function tela(id){for(const s of ['inicio','lst','lamina','det','seg'])$(s).hidden=s!==id;scrollTo(0,0)}
+function render(){
+ const L=$('lista');L.textContent='';
+ const itens=db.filter(l=>acha(l,$('busca').value)&&(!soFav||favs.includes(l.id)));
+ if(!itens.length)L.append(el('p','Nada encontrado.'));
+ for(const l of itens){
+  const c=el('div');c.className='card';
+  c.append(el('strong',l.nome),el('p',carros(l).join(', ')||l.tipo));
+  const u=el('button','Usar'),f=el('button',favs.includes(l.id)?'★ Favorita':'☆ Favoritar');
+  u.onclick=()=>abrir(l,'lst');
+  f.onclick=()=>{favs=favs.includes(l.id)?favs.filter(x=>x!==l.id):[...favs,l.id];guarda('favoritas',favs);render()};
+  c.append(u,f);L.append(c);
+ }
+}
+let nova=null,atual=0;
+try{atual=Number(localStorage.getItem('versaoBanco'))||0}catch(e){}
+async function atualizar(){
+ try{const r=await fetch('laminas.json',{cache:'no-store'});if(!r.ok)throw 0;
+  const d=await r.json();nova=(d.versao||0)>atual?d:null;
+  $('aviso').hidden=!nova;if(nova)$('avisoTxt').textContent=`Versão ${d.versao} do banco disponível`;
+  $('msg').textContent=`Versão instalada: ${atual} (${db.length} lâminas).`;
+ }catch(e){$('msg').textContent=`Não consegui verificar. Versão instalada: ${atual}.`}
+}
+$('instalar').onclick=()=>{
+ if(!nova)return;
+ db=nova.laminas.filter(valida);atual=nova.versao;guarda('cacheLaminas',db);guarda('versaoBanco',atual);
+ nova=null;$('aviso').hidden=true;$('msg').textContent=`Banco atualizado para a versão ${atual} (${db.length} lâminas).`;
+};
+for(const b of document.querySelectorAll('.voltar'))b.onclick=()=>tela('inicio');
+$('gVeic').onclick=()=>{soFav=false;tela('lst');render()};
+$('gFav').onclick=()=>{soFav=true;tela('lst');render()};
+let marca=null;
+const marcas=()=>[...new Set(db.flatMap(l=>(l.veiculos||[]).map(v=>v.marca).filter(Boolean)))].sort();
+function desenho(ombro){
+ const d=el('div');
+ d.innerHTML='<svg viewBox="0 0 160 44" aria-hidden="true"><path d="M4 4v36M4 10h36v4h100l14 8-14 8H40v4H4"/><path stroke="#d33" d="M'+(ombro?40:154)+' 2v40"/></svg>';
+ return d.firstChild;
+}
+function segredo(){
+ tela('seg');const L=$('segLista');L.textContent='';
+ $('segTit').textContent=marca||'Escolha a marca';
+ if(!marca){
+  if(!marcas().length)L.append(el('p','Nenhum carro no banco. Cadastre no computador e baixe a atualização.'));
+  for(const m of marcas()){const b=el('button',m);b.className='item';b.onclick=()=>{marca=m;segredo()};L.append(b)}
+  return;
+ }
+ for(const l of db){
+  const vs=(l.veiculos||[]).filter(v=>v.marca===marca);if(!vs.length)continue;
+  const b=el('button');b.className='item';
+  b.append(el('b',l.nome),el('small',[...new Set(vs.map(v=>v.modelo))].join(', ')),desenho(l.alin!=='Ponta'),
+   el('span',`${l.qtd||l.posicoes.length||'?'} cortes`+(l.lamL&&l.lamC?` · ${fmt([l.lamL])} × ${fmt([l.lamC])} mm`:'')),
+   el('span',`Garra: ${l.garra||'-'} · Alinhamento: ${l.alin==='Ponta'?'ponta':'ombro'}`));
+  b.onclick=()=>abrir(l,'seg');L.append(b);
+ }
+}
+$('gSeg').onclick=()=>{marca=null;segredo()};
+$('segVoltar').onclick=()=>{if(marca){marca=null;segredo()}else tela('inicio')};
+$('busca').oninput=render;$('atu').onclick=atualizar;
+let atualL=null,origem='inicio',cortes=[],pos=0;
+const qtdDe=l=>l.posicoes.length||parseInt(String(l.qtd||'').split('-').pop())||0;
+const nivDe=l=>l.alturas.length||l.niveis||0;
+const rotulo=(l,n)=>l.rot==='Números'?String(n):String.fromCharCode(64+n);
+function esquema(ombro){
+ const d=el('div');
+ d.innerHTML='<svg viewBox="0 0 160 44" aria-hidden="true"><path d="M4 4v36M4 10h36v4h100l14 8-14 8H40v4H4"/><path stroke="#d33" d="M'+(ombro?40:154)+' 2v40"/></svg>';
+ return d.firstChild;
+}
+const nomeGarra=l=>`Garra ${l.garra||'não informada'} · alinhar pel${l.alin==='Ponta'?'a ponta':'o ombro'}`;
+function abrir(l,de){
+ atualL=l;origem=de;pos=0;cortes=Array(qtdDe(l)).fill(0);tela('lamina');$('res').hidden=true;
+ $('nomeL').textContent=l.nome;
+ $('infoL').textContent=`${nomeGarra(l)} · Fresa: ${l.fresa?fmt([l.fresa])+' mm':'não informada'}`;
+ $('des').replaceChildren(esquema(l.alin!=='Ponta'));
+ teclado();
+ $('popDes').replaceChildren(esquema(l.alin!=='Ponta'));$('popTxt').textContent=nomeGarra(l);$('pop').hidden=false;
+}
+function teclado(){
+ const l=atualL,C=$('casas'),T=$('teclas');C.textContent='';T.textContent='';
+ cortes.forEach((n,i)=>{const b=el('button',n?rotulo(l,n):'?');if(i===pos)b.className='p';b.onclick=()=>{pos=i;teclado()};C.append(b)});
+ if(!cortes.length||!nivDe(l)){T.append(el('p','Cadastre a quantidade de cortes e de níveis no computador.'));return}
+ for(let n=0;n<=nivDe(l);n++){
+  const b=el('button',n?rotulo(l,n):'?');
+  b.onclick=()=>{cortes[pos]=n;pos=Math.min(pos+1,cortes.length-1);$('res').hidden=true;teclado()};
+  if(n)T.append(b);else T.dataset.u='1',T.q=b;
+ }
+ T.append(T.q);
+}
+const mostra=t=>{$('res').hidden=false;$('res').textContent=t};
+$('bSeg').onclick=()=>{
+ const l=atualL,N=nivDe(l),falta=cortes.filter(n=>!n).length;
+ if(!cortes.length||!N)return mostra('Faltam dados desta lâmina.');
+ const total=N**falta;
+ if(total>64)return mostra(`${total} combinações possíveis. Preencha mais cortes para ver a lista.`);
+ let lista=[''];
+ for(const n of cortes)lista=lista.flatMap(p=>(n?[n]:Array.from({length:N},(_,i)=>i+1)).map(x=>p+rotulo(l,x)));
+ mostra(`${total} combinação(ões):\n`+lista.join('\n'));
+};
+$('bCort').onclick=()=>{
+ const l=atualL;
+ if(!l.posicoes.length||!l.alturas.length)return mostra('Distâncias e alturas ainda não cadastradas.');
+ if(!cortes.length||cortes.some(n=>!n||n>l.alturas.length))return mostra('Preencha todos os cortes.');
+ mostra(cortes.map((n,i)=>`Corte ${i+1} (${rotulo(l,n)}): a ${fmt([l.posicoes[i]])} mm, altura ${fmt([l.alturas[n-1]])} mm`).join('\n'));
+};
+$('bDet').onclick=()=>{
+ const l=atualL;tela('det');$('desDet').replaceChildren(esquema(l.alin!=='Ponta'));
+ $('detTxt').textContent=[`Lâmina: ${l.nome}`,`ID: ${l.id}`,`Quantidade de cortes: ${l.qtd||qtdDe(l)||'-'}`,
+  `Comprimento × largura: ${l.lamC?fmt([l.lamC]):'-'} × ${l.lamL?fmt([l.lamL]):'-'} mm`,`Garra: ${l.garra||'-'}`,
+  `Alinhamento: ${l.alin==='Ponta'?'ponta':'ombro'}`,`Ferramenta Lishi: ${l.lishi||'-'}`,`Carros: ${carros(l).join(', ')||'-'}`].join('\n');
+};
+$('voltaDet').onclick=()=>tela('lamina');
+$('popOk').onclick=()=>$('pop').hidden=true;
+$('casa').onclick=()=>tela('inicio');
+$('volta').onclick=()=>{if(origem==='seg')segredo();else if(origem==='lst'){tela('lst');render()}else tela('inicio')};
+$('gCod').onclick=()=>{marca=null;segredo()};
+atualizar();
+</script>
+</body>
+</html>
